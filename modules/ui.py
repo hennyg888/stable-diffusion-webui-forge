@@ -245,8 +245,8 @@ def apply_setting(key, value):
     return getattr(opts, key)
 
 
-def create_output_panel(tabname, outdir, toprow=None):
-    return ui_common.create_output_panel(tabname, outdir, toprow)
+def create_output_panel(tabname, outdir, toprow=None, sidebar_container=None, save_slot=None):
+    return ui_common.create_output_panel(tabname, outdir, toprow, sidebar_container, save_slot)
 
 
 def ordered_ui_categories():
@@ -283,7 +283,7 @@ def create_ui():
     scripts.scripts_txt2img.initialize_scripts(is_img2img=False)
 
     with gr.Blocks(analytics_enabled=False, head=canvas_head) as txt2img_interface:
-        toprow = ui_toprow.Toprow(is_img2img=False, is_compact=shared.opts.compact_prompt_box)
+        toprow = ui_toprow.Toprow(is_img2img=False, is_compact=shared.opts.compact_prompt_box, sidebar_layout=True)
 
         dummy_component = gr.Textbox(visible=False)
         dummy_component_number = gr.Number(visible=False)
@@ -402,6 +402,10 @@ def create_ui():
                     if category not in {"accordions"}:
                         scripts.scripts_txt2img.setup_ui_for_section(category)
 
+                # in compact layout the save/send buttons and infotext are moved down here,
+                # out of the right-hand column; filled in by create_output_panel below
+                output_sidebar = gr.Column(elem_id="txt2img_output_sidebar", elem_classes=["output-sidebar"]) if toprow.sidebar_layout else None
+
             hr_resolution_preview_inputs = [enable_hr, width, height, hr_scale, hr_resize_x, hr_resize_y]
 
             for component in hr_resolution_preview_inputs:
@@ -421,7 +425,7 @@ def create_ui():
                     show_progress=False,
                 )
 
-            output_panel = create_output_panel("txt2img", opts.outdir_txt2img_samples, toprow)
+            output_panel = create_output_panel("txt2img", opts.outdir_txt2img_samples, toprow, sidebar_container=output_sidebar, save_slot=toprow.save_slot)
 
             txt2img_inputs = [
                 dummy_component,
@@ -549,7 +553,7 @@ def create_ui():
     scripts.scripts_img2img.initialize_scripts(is_img2img=True)
 
     with gr.Blocks(analytics_enabled=False, head=canvas_head) as img2img_interface:
-        toprow = ui_toprow.Toprow(is_img2img=True, is_compact=shared.opts.compact_prompt_box)
+        toprow = ui_toprow.Toprow(is_img2img=True, is_compact=shared.opts.compact_prompt_box, sidebar_layout=True)
 
         extra_tabs = gr.Tabs(elem_id="img2img_extra_tabs", elem_classes=["extra-networks"])
         extra_tabs.__enter__()
@@ -761,6 +765,9 @@ def create_ui():
                     if category not in {"accordions"}:
                         scripts.scripts_img2img.setup_ui_for_section(category)
 
+                # see the matching comment in txt2img
+                output_sidebar = gr.Column(elem_id="img2img_output_sidebar", elem_classes=["output-sidebar"]) if toprow.sidebar_layout else None
+
             def select_img2img_tab(tab):
                 return gr.update(visible=tab in [2, 3, 4]), gr.update(visible=tab == 3),
 
@@ -771,7 +778,7 @@ def create_ui():
                     outputs=[inpaint_controls, mask_alpha],
                 )
 
-            output_panel = create_output_panel("img2img", opts.outdir_img2img_samples, toprow)
+            output_panel = create_output_panel("img2img", opts.outdir_img2img_samples, toprow, sidebar_container=output_sidebar, save_slot=toprow.save_slot)
 
             submit_img2img_inputs = [
                 dummy_component,
@@ -978,12 +985,16 @@ def create_ui():
 
         parameters_copypaste.connect_paste_params_buttons()
 
+        # the compact layout narrows the tab bar to the left column, so tabs that are not part
+        # of the generate loop are dropped from it; same mechanism as the "Hidden UI tabs" setting
+        compact_hidden_tabs = {"Spaces", "Checkpoint Merger"} if shared.opts.compact_prompt_box else set()
+
         with gr.Tabs(elem_id="tabs") as tabs:
             tab_order = {k: i for i, k in enumerate(opts.ui_tab_order)}
             sorted_interfaces = sorted(interfaces, key=lambda x: tab_order.get(x[1], 9999))
 
             for interface, label, ifid in sorted_interfaces:
-                if label in shared.opts.hidden_tabs:
+                if label in shared.opts.hidden_tabs or label in compact_hidden_tabs:
                     continue
                 with gr.TabItem(label, id=ifid, elem_id=f"tab_{ifid}"):
                     interface.render()

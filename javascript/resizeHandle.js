@@ -19,6 +19,11 @@
 
     function setLeftColGridTemplate(el, width) {
         el.style.gridTemplateColumns = `${width}px 16px 1fr`;
+
+        // the compact layout clamps the tab bars to the left column, so they have to follow the drag
+        if (typeof compactLayout !== 'undefined') {
+            compactLayout.onColumnResize(el, width);
+        }
     }
 
     function displayResizeHandle(parent) {

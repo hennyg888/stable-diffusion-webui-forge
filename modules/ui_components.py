@@ -1,7 +1,35 @@
+import contextlib
 from functools import wraps
 
 import gradio as gr
 from modules import gradio_extensions  # noqa: F401
+
+try:
+    from gradio.context import get_render_context, set_render_context
+except ImportError:  # pragma: no cover - older gradio
+    get_render_context = set_render_context = None
+
+
+@contextlib.contextmanager
+def render_into(block):
+    """Re-open an already-closed layout block so more components can be added to it.
+
+    `with block:` cannot be used for this: BlockContext.__enter__ overwrites block.parent with
+    whatever context happens to be open at the time, which would move the block in the layout.
+    This only swaps the render context, so newly created components are appended to block.children
+    and nothing about block's own position changes.
+    """
+
+    if block is None or get_render_context is None:
+        yield
+        return
+
+    previous = get_render_context()
+    set_render_context(block)
+    try:
+        yield block
+    finally:
+        set_render_context(previous)
 
 
 class FormComponent:

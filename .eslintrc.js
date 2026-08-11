@@ -54,7 +54,9 @@ module.exports = {
         onAfterUiUpdate: "readonly",
         onOptionsChanged: "readonly",
         onUiLoaded: "readonly",
+        onUiTabChange: "readonly",
         onUiUpdate: "readonly",
+        get_uiCurrentTabContent: "readonly",
         uiCurrentTab: "writable",
         uiElementInSight: "readonly",
         uiElementIsVisible: "readonly",
@@ -93,6 +95,8 @@ module.exports = {
         localGet: "readonly",
         localRemove: "readonly",
         // resizeHandle.js
-        setupResizeHandle: "writable"
+        setupResizeHandle: "writable",
+        // compactLayout.js
+        compactLayout: "readonly"
     }
 };

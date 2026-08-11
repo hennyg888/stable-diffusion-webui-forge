@@ -3,13 +3,13 @@ import dataclasses
 import json
 import html
 import os
-from contextlib import nullcontext
+from contextlib import ExitStack, nullcontext
 
 import gradio as gr
 
 from modules import call_queue, shared, ui_tempdir, util
 import modules.images
-from modules.ui_components import ToolButton
+from modules.ui_components import ToolButton, render_into
 import modules.infotext_utils as parameters_copypaste
 
 folder_symbol = '\U0001f4c2'  # 📂
@@ -158,7 +158,15 @@ class OutputPanel:
     button_upscale = None
 
 
-def create_output_panel(tabname, outdir, toprow=None):
+def create_output_panel(tabname, outdir, toprow=None, sidebar_container=None, save_slot=None):
+    """Builds the gallery and everything that hangs off it.
+
+    When `sidebar_container` is given (compact layout), everything except the gallery itself -
+    the save/send buttons and the infotext - is placed into that container instead, so the
+    right-hand column holds nothing but the image. `save_slot` pulls the save button and its
+    download link further up still, into the toprow row the styles ui occupies.
+    """
+
     res = OutputPanel()
 
     def open_folder(f, images=None, index=None):
@@ -179,15 +187,20 @@ def create_output_panel(tabname, outdir, toprow=None):
         if toprow:
             toprow.create_inline_toprow_image()
 
-        with gr.Column(variant='panel', elem_id=f"{tabname}_results_panel"):
+        with gr.Column(variant='panel', elem_id=f"{tabname}_results_panel"), ExitStack() as stack:
             with gr.Group(elem_id=f"{tabname}_gallery_container"):
                 res.gallery = gr.Gallery(label='Output', show_label=False, elem_id=f"{tabname}_gallery", columns=4, preview=True, height=shared.opts.gallery_height or None, interactive=False, type="pil", object_fit="contain")
+
+            # everything below the gallery is redirected into the left column in compact layout
+            if sidebar_container is not None:
+                stack.enter_context(render_into(sidebar_container))
 
             with gr.Row(elem_id=f"image_buttons_{tabname}", elem_classes="image-buttons"):
                 open_folder_button = ToolButton(folder_symbol, elem_id=f'{tabname}_open_folder', visible=not shared.cmd_opts.hide_ui_dir_config, tooltip="Open images output directory.")
 
                 if tabname != "extras":
-                    save = ToolButton('💾', elem_id=f'save_{tabname}', tooltip=f"Save the image to a dedicated directory ({shared.opts.outdir_save}).")
+                    # in compact layout the save button is rendered later, up in the toprow slot
+                    save = ToolButton('💾', elem_id=f'save_{tabname}', tooltip=f"Save the image to a dedicated directory ({shared.opts.outdir_save}).", render=save_slot is None)
                     save_zip = ToolButton('🗃️', elem_id=f'save_zip_{tabname}', tooltip=f"Save zip archive with images to a dedicated directory ({shared.opts.outdir_save})")
 
                 buttons = {
@@ -210,7 +223,15 @@ def create_output_panel(tabname, outdir, toprow=None):
             )
 
             if tabname != "extras":
-                download_files = gr.File(None, file_count="multiple", interactive=False, show_label=False, visible=False, elem_id=f'download_files_{tabname}')
+                if save_slot is not None:
+                    # created in this order so the button ends up rightmost. download_files starts
+                    # hidden and save_files makes it visible, so the link only shows up once
+                    # something has actually been saved, and then stays until the next save.
+                    with render_into(save_slot):
+                        download_files = gr.File(None, file_count="multiple", interactive=False, show_label=False, visible=False, elem_id=f'download_files_{tabname}')
+                        save.render()
+                else:
+                    download_files = gr.File(None, file_count="multiple", interactive=False, show_label=False, visible=False, elem_id=f'download_files_{tabname}')
 
                 with gr.Group():
                     res.infotext = gr.HTML(elem_id=f'html_info_{tabname}', elem_classes="infotext")

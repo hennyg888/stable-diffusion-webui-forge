@@ -78,7 +78,8 @@ def make_checkpoint_manager_ui():
         multiselect=True,
         label="VAE / Text Encoder",
         render=False,
-        choices=vae_list
+        choices=vae_list,
+        elem_id="forge_additional_modules"
     )
 
     def gr_refresh_models():
@@ -118,7 +119,7 @@ def make_checkpoint_manager_ui():
 
     Context.root_block.load(ui_refresh_memory_management_settings, inputs=mem_comps, queue=False, show_progress=False)
 
-    ui_clip_skip = gr.Slider(label="Clip skip", value=lambda: shared.opts.CLIP_stop_at_last_layers, **{"minimum": 1, "maximum": 12, "step": 1})
+    ui_clip_skip = gr.Slider(label="Clip skip", value=lambda: shared.opts.CLIP_stop_at_last_layers, elem_id="forge_clip_skip", **{"minimum": 1, "maximum": 12, "step": 1})
     bind_to_opts(ui_clip_skip, 'CLIP_stop_at_last_layers', save=True)
 
     ui_checkpoint.change(checkpoint_change, inputs=[ui_checkpoint], show_progress=False)

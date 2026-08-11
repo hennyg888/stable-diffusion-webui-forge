@@ -1703,3 +1703,227 @@ body.resizing .resize-handle {
 .forge_space_btn{
     min-width: 0 !important;
 }
+
+/* ==========================================================================
+   Compact layout: full-height gallery
+
+   Activated by javascript/compactLayout.js, which adds `compact-scheme` to the
+   body when Python emitted the output sidebar (i.e. "Compact prompt layout" is
+   on), and `compact-scheme-active` while a generation tab is actually showing
+   its gallery. It also publishes the measurements these rules depend on:
+   --compact-left-w, --compact-pull-up and --compact-pane-top.
+
+   Everything except the image lives in the left column, so the right-hand
+   column is raised alongside the tab bars and stretched to the viewport.
+   ========================================================================== */
+
+/* --- left column ------------------------------------------------------- */
+
+body.compact-scheme .output-sidebar {
+    gap: 0.5em;
+    margin-top: 0.5em;
+}
+
+/* the save/send row is a full toolbar in the stock layout; here it is a strip */
+body.compact-scheme .output-sidebar .image-buttons {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 0.25em;
+}
+
+body.compact-scheme .output-sidebar .infotext {
+    font-size: 0.9em;
+}
+
+/* --- trimmed controls --------------------------------------------------- */
+
+/* Hidden rather than never built, for two reasons: the styles dropdown is still
+   wired as an input to the generate call and to the token counters, and the Forge
+   preset switcher (sd / xl / flux) re-runs gr.update(visible=...) over clip skip,
+   which would undo a visible=False set at build time. !important is needed to beat
+   the inline display gradio writes for visible=True. */
+/* the whole column, not just the styles row inside it - an empty column would still
+   hold its share of the flex width and squeeze the save slot next to it */
+body.compact-scheme #forge_additional_modules,
+body.compact-scheme #forge_clip_skip,
+body.compact-scheme .toprow-compact-styles {
+    display: none !important;
+}
+
+/* --- save slot ---------------------------------------------------------- */
+
+/* the save slot lives in the tools row, so that column can no longer be fit-content
+   (style.css:422) or there would be no width for it to occupy */
+body.compact-scheme .toprow-compact-stylerow .toprow-compact-tools {
+    min-width: 0 !important;
+    max-width: none;
+    flex: 1 1 auto;
+    width: 100%;
+}
+
+body.compact-scheme [id$="_tools"] {
+    flex-wrap: nowrap;
+    align-items: center;
+}
+
+/* sits on the same line as the tool buttons, taking whatever width they leave;
+   contents right-aligned so the save button lands hard right */
+body.compact-scheme .toprow-save-slot {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.5em;
+    min-width: 0;
+}
+
+/* the save button keeps its size; the receipt absorbs the rest */
+body.compact-scheme .toprow-save-slot > * {
+    flex: 0 0 auto;
+    min-width: 0;
+}
+
+/* gr.File is a full drop target by default; here it is a one-line receipt */
+body.compact-scheme .toprow-save-slot [id^="download_files_"] {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    border: none;
+    background: none;
+    padding: 0;
+    font-size: 0.85em;
+}
+
+body.compact-scheme .toprow-save-slot [id^="download_files_"] .file-preview-holder,
+body.compact-scheme .toprow-save-slot [id^="download_files_"] .file-preview {
+    max-height: none;
+    overflow: visible;
+    margin: 0;
+    border: none;
+}
+
+/* gradio reserves a fixed 8rem for the size/download cell and ellipsises the filename
+   stem to pay for it; the stem is the part worth reading, so give the width back */
+body.compact-scheme .toprow-save-slot [id^="download_files_"] .download {
+    min-width: 0;
+    width: auto;
+    padding-left: 0.5em;
+}
+
+body.compact-scheme .toprow-save-slot [id^="download_files_"] .filename {
+    min-width: 0;
+}
+
+/* --- tab bars ---------------------------------------------------------- */
+
+/* clamped to the left column so the gallery can sit beside them rather than under them.
+   quicksettings gets the same treatment: it is the topmost band, so leaving it full width
+   would cost the image the whole height of the checkpoint row */
+body.compact-scheme.compact-scheme-active #quicksettings,
+body.compact-scheme.compact-scheme-active #tabs > div.tab-nav,
+body.compact-scheme.compact-scheme-active .extra-networks > div.tab-nav {
+    width: var(--compact-left-w, 100%);
+    max-width: var(--compact-left-w, 100%);
+    box-sizing: border-box;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+}
+
+/* the raised column must not be clipped on its way up past those tab bars */
+body.compact-scheme.compact-scheme-active #tabs,
+body.compact-scheme.compact-scheme-active #tabs > .tabitem,
+body.compact-scheme.compact-scheme-active .extra-networks,
+body.compact-scheme.compact-scheme-active .extra-networks > .tabitem,
+body.compact-scheme.compact-scheme-active .resize-handle-row {
+    overflow: visible;
+}
+
+/* --- results column ---------------------------------------------------- */
+
+body.compact-scheme.compact-scheme-active #txt2img_results,
+body.compact-scheme.compact-scheme-active #img2img_results {
+    margin-top: calc(-1 * var(--compact-pull-up, 0px));
+    position: sticky;
+    top: var(--compact-pane-top, 0.5rem);
+    height: calc(100vh - var(--compact-pane-top, 0px) - 0.5rem);
+    min-height: 0;
+    z-index: 1;
+
+    display: flex;
+    flex-direction: column;
+}
+
+/* the panel variant's padding is a frame around the image that costs 16px of height */
+body.compact-scheme.compact-scheme-active #txt2img_results_panel,
+body.compact-scheme.compact-scheme-active #img2img_results_panel {
+    padding: 0;
+    border: none;
+}
+
+/* Gradio inserts its own wrappers (.styler, gap and form divs) between the results
+   column and the gallery, and the set of them differs by component and version. Any
+   one left at height:auto breaks a chain of percentage heights, so rather than naming
+   each level, stretch every ancestor of the gallery: they all become flex columns that
+   grow into the definite height set on the results column above. */
+body.compact-scheme.compact-scheme-active #txt2img_results *:has(#txt2img_gallery),
+body.compact-scheme.compact-scheme-active #img2img_results *:has(#img2img_gallery) {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+}
+
+/* beat both the `height` from the Gallery height option and gradio's own
+   .fixed-height max-height, either of which would cap the pane */
+body.compact-scheme.compact-scheme-active #txt2img_gallery,
+body.compact-scheme.compact-scheme-active #img2img_gallery {
+    flex: 1 1 auto;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+}
+
+body.compact-scheme.compact-scheme-active #txt2img_gallery > .grid-wrap,
+body.compact-scheme.compact-scheme-active #img2img_gallery > .grid-wrap {
+    height: 100%;
+    max-height: none;
+}
+
+/* --- thumbnail strip --------------------------------------------------- */
+
+/* gradio always reserves 60px under the image for thumbnails; give that space
+   back to the image whenever the result is a single image */
+body.compact-scheme.compact-scheme-active #txt2img_gallery .preview:not(:has(.thumbnails > :nth-child(2))) .thumbnails,
+body.compact-scheme.compact-scheme-active #img2img_gallery .preview:not(:has(.thumbnails > :nth-child(2))) .thumbnails {
+    display: none;
+}
+
+/* gradio writes this height as an inline style (`calc(100% - 60px)`, or 80px with a
+   caption), so !important is the only way to take the reserved strip back */
+body.compact-scheme.compact-scheme-active #txt2img_gallery .preview:not(:has(.thumbnails > :nth-child(2))) .image-button,
+body.compact-scheme.compact-scheme-active #img2img_gallery .preview:not(:has(.thumbnails > :nth-child(2))) .image-button {
+    height: 100% !important;
+}
+
+/* --- narrow screens ---------------------------------------------------- */
+
+/* below the point where resizeHandle.js collapses the two columns into one
+   (GRADIO_MIN_WIDTH * 2 + PAD * 4), a viewport-height image stacked on top of
+   the controls is unusable, so fall back to the stock flow */
+@media screen and (max-width: 704px) {
+    body.compact-scheme.compact-scheme-active #txt2img_results,
+    body.compact-scheme.compact-scheme-active #img2img_results {
+        margin-top: 0;
+        position: static;
+        height: auto;
+    }
+
+    body.compact-scheme.compact-scheme-active #quicksettings,
+    body.compact-scheme.compact-scheme-active #tabs > div.tab-nav,
+    body.compact-scheme.compact-scheme-active .extra-networks > div.tab-nav {
+        width: 100%;
+        max-width: 100%;
+    }
+}

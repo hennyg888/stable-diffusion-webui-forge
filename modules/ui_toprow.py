@@ -34,14 +34,19 @@ class Toprow:
     ui_styles = None
 
     submit_box = None
+    save_slot = None
 
-    def __init__(self, is_img2img, is_compact=False, id_part=None):
+    def __init__(self, is_img2img, is_compact=False, id_part=None, sidebar_layout=False):
         if id_part is None:
             id_part = "img2img" if is_img2img else "txt2img"
 
         self.id_part = id_part
         self.is_img2img = is_img2img
         self.is_compact = is_compact
+
+        # sidebar_layout keeps the generate box in the left column instead of above the gallery,
+        # so the right-hand column can be given over entirely to the image
+        self.sidebar_layout = is_compact and sidebar_layout
 
         if not is_compact:
             with gr.Row(elem_id=f"{id_part}_toprow", variant="compact"):
@@ -65,14 +70,17 @@ class Toprow:
 
         self.create_prompts()
 
+        if self.sidebar_layout:
+            self.submit_box.render()
+
         with gr.Row(elem_classes=["toprow-compact-stylerow"]):
             with gr.Column(elem_classes=["toprow-compact-tools"]):
                 self.create_tools_row()
-            with gr.Column():
+            with gr.Column(elem_classes=["toprow-compact-styles"]):
                 self.create_styles_ui()
 
     def create_inline_toprow_image(self):
-        if not self.is_compact:
+        if not self.is_compact or self.sidebar_layout:
             return
 
         self.submit_box.render()
@@ -131,6 +139,11 @@ class Toprow:
             self.token_button = gr.Button(visible=False, elem_id=f"{self.id_part}_token_button")
             self.negative_token_counter = gr.HTML(value="<span>0/75</span>", elem_id=f"{self.id_part}_negative_token_counter", elem_classes=["token-counter"], visible=False)
             self.negative_token_button = gr.Button(visible=False, elem_id=f"{self.id_part}_negative_token_button")
+
+            if self.sidebar_layout:
+                # shares this row with the tool buttons rather than wrapping onto its own line;
+                # filled in by create_output_panel with the download link and the save button
+                self.save_slot = gr.Row(elem_id=f"{self.id_part}_save_slot", elem_classes=["toprow-save-slot"])
 
             self.clear_prompt_button.click(
                 fn=lambda *x: x,
